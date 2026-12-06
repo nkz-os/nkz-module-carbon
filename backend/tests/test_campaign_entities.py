@@ -58,3 +58,38 @@ def test_inputs_summary_stored_and_lists_restored():
     e["inputsSummary"]["value"]["operations"] = e["inputsSummary"]["value"]["operations"][0]  # Orion unwrap
     row = cr.entity_to_dict(e)
     assert isinstance(row["inputs_summary"]["operations"], list)
+
+
+def _has_empty_list(value) -> bool:
+    if isinstance(value, list):
+        return not value or any(_has_empty_list(v) for v in value)
+    if isinstance(value, dict):
+        return any(_has_empty_list(v) for v in value.values())
+    return False
+
+
+def test_assessment_writes_no_empty_list_and_reads_absent_lists_back_empty():
+    # The context broker refuses an empty array anywhere in an attribute value.
+    from dataclasses import replace
+
+    from app.services import campaign_runner as cr
+    b = compute_campaign_balance(_inp())
+    b = replace(b, cycles=(), months=(), missing=(), assumptions=())
+    e = build_campaign_assessment("t1", "abc", b, [])
+    assert not _has_empty_list(e)
+    for name in ("cycleBreakdown", "monthlyBalance", "missing", "assumptions", "dataSources"):
+        assert name not in e
+    row = cr.entity_to_dict(e)
+    for k in ("cycle_breakdown", "monthly_balance", "missing", "assumptions", "data_sources"):
+        assert row[k] == []
+
+
+def test_assessment_without_operations_reads_back_an_empty_list():
+    from dataclasses import replace
+
+    from app.services import campaign_runner as cr
+    b = compute_campaign_balance(_inp())
+    b = replace(b, inputs_summary={**b.inputs_summary, "operations": []})
+    e = build_campaign_assessment("t1", "abc", b, [])
+    assert "operations" not in e["inputsSummary"]["value"]
+    assert cr.entity_to_dict(e)["inputs_summary"]["operations"] == []
