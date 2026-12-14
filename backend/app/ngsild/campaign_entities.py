@@ -89,7 +89,24 @@ def build_campaign_assessment(tenant_id: str, parcel_id: str, b: CampaignBalance
     for name, (value, _unit) in optional.items():
         if value is not None:
             entity[name] = _p(value)
-    return entity
+    return _without_empty_lists(entity)
+
+
+def _without_empty_lists(value: Any) -> Any:
+    """``value`` with every empty list left out (absent = none; read back as [] by
+    ``campaign_runner.entity_to_dict``). The context broker refuses an empty array
+    anywhere in an attribute value; an attribute whose value is empty is dropped whole.
+    """
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            if v == [] or (isinstance(v, dict) and v.get("type") == "Property" and v.get("value") == []):
+                continue
+            out[k] = _without_empty_lists(v)
+        return out
+    if isinstance(value, list):
+        return [_without_empty_lists(v) for v in value]
+    return value
 
 
 def build_campaign_stock(tenant_id: str, parcel_id: str, year: int, state: RothCState, state_date: date) -> dict:
