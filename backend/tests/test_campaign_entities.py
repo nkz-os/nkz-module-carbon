@@ -93,3 +93,16 @@ def test_assessment_without_operations_reads_back_an_empty_list():
     e = build_campaign_assessment("t1", "abc", b, [])
     assert "operations" not in e["inputsSummary"]["value"]
     assert cr.entity_to_dict(e)["inputs_summary"]["operations"] == []
+
+
+def test_assessment_keeps_every_list_that_has_items():
+    from dataclasses import replace
+
+    b = compute_campaign_balance(_inp())
+    op = {"type": "tillage", "date": "2026-03-01", "tillage_type": "plough"}
+    b = replace(b, inputs_summary={**b.inputs_summary, "operations": [op]}, assumptions=("a1",))
+    e = build_campaign_assessment("t1", "abc", b, ["broker"])
+    assert e["inputsSummary"]["value"]["operations"] == [op]
+    assert e["assumptions"]["value"] == ["a1"]
+    assert e["dataSources"]["value"] == ["broker"]
+    assert len(e["monthlyBalance"]["value"]) == len(b.months) > 0
